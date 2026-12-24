@@ -1,68 +1,38 @@
-# Guix on WSL2
+# Guix System on WSL2
 
-A general-purpose setup for GNU Guix on Windows 11 WSL2.
+Run GNU Guix System as a WSL2 distribution, separate from your other Linux
+distributions. The published image targets x86-64 Windows.
 
-## From Windows 11
+## Install a release
 
-Clone this repository in Windows or WSL, open PowerShell, and run:
+1. Install WSL2 and download `guix-wsl2-x86_64.tar.gz` and `SHA256SUMS` from
+   the [latest release](https://github.com/Slackwise/guix-wsl2/releases/latest).
+2. In PowerShell, from the download directory, verify the checksum and import:
 
-```powershell
-git clone https://github.com/Slackwise/guix-wsl2.git
-Set-Location guix-wsl2
-.\setup.ps1
-```
+   ```powershell
+   $expected = ((Get-Content .\SHA256SUMS) -split '\s+')[0]
+   if ((Get-FileHash .\guix-wsl2-x86_64.tar.gz -Algorithm SHA256).Hash -ne $expected) {
+       throw "Image checksum mismatch"
+   }
+   New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\WSL\Guix" -Force
+   wsl --import Guix "$env:LOCALAPPDATA\WSL\Guix" .\guix-wsl2-x86_64.tar.gz --version 2
+   wsl -d Guix
+   ```
 
-Choose another installed Linux builder with:
+Use a different distribution name and empty install directory if `Guix`
+already exists. A checksum detects corruption; it does not independently
+authenticate the release.
 
-```powershell
-.\setup.ps1 -BuilderDistro Ubuntu-24.04
-```
+The upstream default account is `guest`. Set a password with `passwd` after
+the first login. The initial boot may print WSL `getpwuid(0)` errors and locale
+warnings before Guix starts its services and opens the login shell.
 
-Choose another imported Guix distro name or install directory:
+## Build an image
 
-```powershell
-.\setup.ps1 -DistroName Guix -InstallLocation C:\WSL\Guix
-```
+See [BUILD.md](BUILD.md) for the disposable local builder, custom systems,
+and GitHub Actions release process.
 
-The setup script:
+## License
 
-1. Uses an existing Linux WSL distribution as the Guix build host.
-2. Installs Guix in that builder when needed.
-3. Optionally copies a channel configuration and custom system declaration.
-4. Builds a Guix System WSL2 root image.
-5. Imports that image as a real WSL distribution with `wsl --import`.
-
-## From inside WSL
-
-```bash
-bash setup-wsl.sh --image-output ./guix-wsl2.tar
-```
-
-Re-run the script after changing `channels.scm` or `system.scm`.
-
-## Custom configuration
-
-Both setup entry points accept custom channel and system files:
-
-```bash
-bash setup-wsl.sh \
-  --channels-file /path/to/channels.scm \
-  --system-file /path/to/system.scm \
-  --image-output ./guix-wsl2.tar
-```
-
-```powershell
-.\setup.ps1 `
-  -ChannelsFile C:\path\to\channels.scm `
-  -SystemFile C:\path\to\system.scm
-```
-
-## Requirements
-
-- Windows 11 with WSL2.
-- An Ubuntu/Debian-style WSL distribution for building the image.
-- Internet access.
-- `sudo` for installing Guix in the builder.
-
-This repository builds and imports a complete Guix System WSL2 root image.
-The Linux distro used for building remains separate and is not replaced.
+This repository is licensed under GPL-3.0-or-later; see [LICENSE](LICENSE).
+The image contains other software under its respective licenses.
