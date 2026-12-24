@@ -43,6 +43,25 @@ sudo bash setup-wsl.sh --image-output /path/to/guix-wsl2.tar.gz
 `bootstrap-builder.sh` installs system packages and Guix as root; do not run it
 on a system whose configuration you want to preserve.
 
+## Experimental VM-based build
+
+On Windows, `.\build-vm.ps1 -ImageOutput "$PWD\guix-wsl2-vm.tar.gz"` uses
+the signed official x86-64 Guix 1.5.0 VM image as a source of Guix and store
+items. It downloads Ubuntu Base and the 1.5 GB VM image, verifies the VM
+signature against the pinned Guix release signer, and uses temporary WSL
+distributions for conversion and building. You may reuse a previously
+downloaded official VM image with `-VmImagePath C:\path\image.qcow2`; its
+signature is still verified. The process needs substantial temporary disk
+space for the expanded disk, bootstrap archive, and Guix store.
+
+This builds the upstream stock `wsl-os` image from the VM's store; it does not
+directly import the VM filesystem or preserve its desktop configuration or
+all desktop packages. No desktop services start in the resulting image.
+It uses the official Guix substitute servers and may download additional
+items or build missing ones. It does not create release-publishing metadata.
+Temporary distributions are unregistered after the build, and the output is
+never overwritten. Install the resulting image using [README.md](README.md).
+
 ## Build and publish a release locally
 
 Release builds use the upstream Guix release's WSL system definition, without
