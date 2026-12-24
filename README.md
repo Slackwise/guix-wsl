@@ -1,7 +1,8 @@
 # Guix System on WSL2
 
 Run GNU Guix System as a WSL2 distribution, separate from your other Linux
-distributions. The published image targets x86-64 Windows.
+distributions. The published image targets x86-64 Windows and does not start a
+desktop session by default.
 
 ## Install a release
 
@@ -30,7 +31,7 @@ warnings before Guix starts its services and opens the login shell.
 ## Build an image
 
 See [BUILD.md](BUILD.md) for the disposable local builder, custom systems,
-and GitHub Actions release process.
+and local release process.
 
 ## License
 

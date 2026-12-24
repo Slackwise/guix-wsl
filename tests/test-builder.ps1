@@ -20,4 +20,18 @@ try {
     if ($_.Exception.Message -notmatch "Input file not found") { throw }
 }
 
+try {
+    & $build -ReleaseVersion "1.5.0-rc1"
+    throw "Invalid release version was not rejected."
+} catch {
+    if ($_.Exception.Message -notmatch "ReleaseVersion must be") { throw }
+}
+
+try {
+    & $build -ReleaseVersion "1.5.0" -ChannelsFile $missing
+    throw "Custom channels for a release were not rejected."
+} catch {
+    if ($_.Exception.Message -notmatch "cannot use a custom") { throw }
+}
+
 Write-Host "Windows builder input tests passed."
