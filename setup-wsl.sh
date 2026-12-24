@@ -3,29 +3,30 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 channels_file="$script_dir/channels.scm"
-manifest_file="$script_dir/manifest.scm"
-profile="$HOME/.guix-extra-profiles/wsl/wsl"
+system_file="$script_dir/system.scm"
+image_output="${TMPDIR:-/tmp}/guix-wsl2.tar"
 
 usage() {
   cat <<EOF
-Usage: $0 [--configure-only] [--channels-file FILE] [--manifest-file FILE]
+Usage: $0 [--channels-file FILE] [--system-file FILE] [--image-output FILE]
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --configure-only)
-      configure_only=true
-      shift
-      ;;
     --channels-file)
       [[ $# -ge 2 ]] || { usage >&2; exit 2; }
       channels_file="$2"
       shift 2
       ;;
-    --manifest-file)
+    --system-file)
       [[ $# -ge 2 ]] || { usage >&2; exit 2; }
-      manifest_file="$2"
+      system_file="$2"
+      shift 2
+      ;;
+    --image-output)
+      [[ $# -ge 2 ]] || { usage >&2; exit 2; }
+      image_output="$2"
       shift 2
       ;;
     -h|--help)
@@ -50,27 +51,6 @@ as_root() {
   fi
 }
 
-configure_wsl() {
-  if [[ "$(id -u)" -eq 0 ]]; then
-    cat > /etc/wsl.conf <<'EOF'
-[boot]
-systemd=true
-EOF
-  else
-    cat <<'EOF' | sudo tee /etc/wsl.conf >/dev/null
-[boot]
-systemd=true
-EOF
-  fi
-}
-
-if [[ "${configure_only:-false}" == "true" ]]; then
-  configure_wsl
-  exit 0
-fi
-
-configure_wsl
-
 if ! command -v guix >/dev/null 2>&1; then
   if command -v apt-get >/dev/null 2>&1; then
     as_root apt-get update
@@ -82,32 +62,24 @@ if ! command -v guix >/dev/null 2>&1; then
 fi
 
 if ! command -v guix >/dev/null 2>&1; then
-  echo "Guix was installed but is not on PATH. Start a new WSL shell and rerun this script." >&2
-  exit 1
+  if [[ -x /var/guix/profiles/per-user/root/current-guix/bin/guix ]]; then
+    guix=/var/guix/profiles/per-user/root/current-guix/bin/guix
+  else
+    echo "Guix was installed but is not on PATH." >&2
+    exit 1
+  fi
+else
+  guix="$(command -v guix)"
 fi
 
 [[ -f "$channels_file" ]] || { echo "Channels file not found: $channels_file" >&2; exit 1; }
-[[ -f "$manifest_file" ]] || { echo "Manifest file not found: $manifest_file" >&2; exit 1; }
+[[ -f "$system_file" ]] || { echo "System file not found: $system_file" >&2; exit 1; }
 
 mkdir -p "$HOME/.config/guix"
 cp "$channels_file" "$HOME/.config/guix/channels.scm"
-guix pull
+"$guix" pull
 
-export GUIX_PROFILE="$profile"
-mkdir -p "$(dirname "$profile")"
-guix package --manifest="$manifest_file" --profile="$profile"
-
-bashrc_marker="# Guix WSL profile"
-bashrc="$HOME/.bashrc"
-touch "$bashrc"
-if ! grep -Fq "$bashrc_marker" "$bashrc"; then
-  cat >> "$bashrc" <<EOF
-
-$bashrc_marker
-export GUIX_PROFILE="$profile"
-export GUIX_LOCPATH="\$GUIX_PROFILE/lib/locale"
-export PATH="\$GUIX_PROFILE/bin:\$PATH"
-EOF
-fi
-
-echo "Guix WSL setup complete."
+mkdir -p "$(dirname "$image_output")"
+image_path="$("$guix" system image --image-type=wsl2 "$system_file" | tail -n1)"
+cp "$image_path" "$image_output"
+echo "Guix WSL2 image: $image_output"

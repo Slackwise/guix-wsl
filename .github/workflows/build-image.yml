@@ -1,0 +1,30 @@
+name: Build Guix WSL2 image
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Guix
+        uses: PromyLOPh/guix-install-action@v1
+
+      - name: Build WSL2 image
+        id: build-image
+        run: |
+          guix pull
+          image_path="$(guix system image --image-type=wsl2 system.scm)"
+          echo "IMAGE_PATH=$image_path" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guix-wsl2
+          path: ${{ steps.build-image.outputs.IMAGE_PATH }}

@@ -12,57 +12,57 @@ Set-Location guix-wsl2
 .\setup.ps1
 ```
 
-Choose another installed distribution with:
+Choose another installed Linux builder with:
 
 ```powershell
-.\setup.ps1 -Distro Ubuntu-24.04
+.\setup.ps1 -BuilderDistro Ubuntu-24.04
+```
+
+Choose another imported Guix distro name or install directory:
+
+```powershell
+.\setup.ps1 -DistroName Guix -InstallLocation C:\WSL\Guix
 ```
 
 The setup script:
 
-1. Enables WSL systemd.
-2. Restarts the selected WSL distribution.
-3. Installs Guix when it is missing.
-4. Copies `channels.scm` to `~/.config/guix/channels.scm`.
-5. Runs `guix pull`.
-6. Creates `~/.guix-extra-profiles/wsl/wsl` from `manifest.scm`.
-7. Adds the profile to `~/.bashrc`.
+1. Uses an existing Linux WSL distribution as the Guix build host.
+2. Installs Guix in that builder when needed.
+3. Optionally copies a channel configuration and custom system declaration.
+4. Builds a Guix System WSL2 root image.
+5. Imports that image as a real WSL distribution with `wsl --import`.
 
 ## From inside WSL
 
 ```bash
-bash setup-wsl.sh
+bash setup-wsl.sh --image-output ./guix-wsl2.tar
 ```
 
-Re-run the script after changing `channels.scm` or `manifest.scm`.
-
-## Default profile
-
-The default manifest includes Git, GnuPG, Node.js, NSS certificates, OpenSSH,
-and Vim. The default channels include Guix's standard channels and Nonguix.
+Re-run the script after changing `channels.scm` or `system.scm`.
 
 ## Custom configuration
 
-Both setup entry points accept custom channel and manifest files:
+Both setup entry points accept custom channel and system files:
 
 ```bash
 bash setup-wsl.sh \
   --channels-file /path/to/channels.scm \
-  --manifest-file /path/to/manifest.scm
+  --system-file /path/to/system.scm \
+  --image-output ./guix-wsl2.tar
 ```
 
 ```powershell
 .\setup.ps1 `
   -ChannelsFile C:\path\to\channels.scm `
-  -ManifestFile C:\path\to\manifest.scm
+  -SystemFile C:\path\to\system.scm
 ```
 
 ## Requirements
 
 - Windows 11 with WSL2.
-- An Ubuntu/Debian-style WSL distribution.
+- An Ubuntu/Debian-style WSL distribution for building the image.
 - Internet access.
-- `sudo` for Guix installation and `/etc/wsl.conf`.
+- `sudo` for installing Guix in the builder.
 
-Guix setup is for a user profile; this repository does not perform a full
-`guix system reconfigure` or replace the WSL distribution's init system.
+This repository builds and imports a complete Guix System WSL2 root image.
+The Linux distro used for building remains separate and is not replaced.
