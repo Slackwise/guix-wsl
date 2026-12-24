@@ -8,7 +8,7 @@ free disk space for Ubuntu, Guix, and the image. From PowerShell:
 ```powershell
 git clone https://github.com/Slackwise/guix-wsl2.git
 Set-Location guix-wsl2
-.\build.ps1 -ImageOutput "$PWD\guix-wsl2.tar.gz"
+.\build.ps1
 ```
 
 The script downloads and SHA-256-checks Ubuntu Base 24.04.4, imports it under a
@@ -16,7 +16,16 @@ unique temporary WSL name, enables systemd, installs Guix using its upstream
 installer, and builds the image. It unregisters only the temporary builder
 it created. Existing WSL distributions are not modified. Temporary files left
 behind are reported by the script. It refuses to overwrite an existing image.
-The Guix installer downloads and verifies Guix's signed binary archive.
+The Guix installer downloads and verifies Guix's signed binary archive. By
+default the build targets Guix 1.5.0 and produces
+`guix-wsl2-x86_64.tar.gz` and its `.build.json` manifest in the current
+directory. Pass `-ReleaseVersion` to select an upstream release.
+
+Install the built image without overwriting an existing distribution:
+
+```powershell
+.\install.ps1
+```
 
 To supply your own operating system or channels:
 
@@ -26,7 +35,8 @@ To supply your own operating system or channels:
   -ImageOutput "$PWD\custom-guix-wsl2.tar.gz"
 ```
 
-The system file must evaluate to a Guix `operating-system` suitable for WSL2.
+Specifying a custom system or channels file selects a rolling, non-release
+build by default. The system file must evaluate to a Guix `operating-system` suitable for WSL2.
 Install a successfully built image using the import steps in [README.md](README.md).
 
 ## Linux builder
@@ -43,16 +53,39 @@ sudo bash setup-wsl.sh --image-output /path/to/guix-wsl2.tar.gz
 `bootstrap-builder.sh` installs system packages and Guix as root; do not run it
 on a system whose configuration you want to preserve.
 
-## GitHub Actions and releases
+## Build and publish a release locally
 
-The workflow uses an `ubuntu-24.04` runner and the same bootstrap and image
-build scripts. The runner is a full GitHub-hosted Ubuntu image, not Ubuntu Base;
-the operating-system release and build steps match the local builder.
-Pushes to `main`, pull requests, and manual runs upload an image and `SHA256SUMS`
-as workflow artifacts. A successful build for a pushed `v*` tag also publishes
-both files as a GitHub Release. Creating a tag is a separate maintainer action.
-The checksum is not a signature.
+Release builds use the upstream Guix release's WSL system definition, without
+`guix pull`. The installed Guix version must exactly match `-ReleaseVersion`;
+the installer currently selects the latest upstream binary release. Unlike a
+normal build, release builds do not accept custom system or channel files.
+The builder checks that the installed Guix channel revision matches the
+corresponding upstream release tag before assembling the image.
+The Guix 1.5.0 release uses `wsl-os` with its Guix service set to
+`current-guix`, so the image uses the builder's Guix revision instead of the
+older default package. Guix may fetch that release's channel source to resolve
+`current-guix`. The system does not start X11 or Wayland desktop services.
+In the tested 1.5.0 image, `guix --version` reports the upstream release commit
+`230aa373f315f247852ee07dff34146e9b480aec` rather than the string `1.5.0`.
 
-Builds resolve current channel revisions; they are not pinned or guaranteed to
-be reproducible across runs. Record or pin revisions in a custom channels file
-when reproducibility matters.
+From a clean checkout of `main`, with Git and the GitHub CLI installed and
+authenticated (`gh auth login`, or `GH_TOKEN` in the environment):
+
+```powershell
+$version = "1.5.0" # Match the upstream Guix release.
+$image = "$env:TEMP\guix-wsl2-x86_64.tar.gz"
+git push origin main
+.\build.ps1 -ReleaseVersion $version -ImageOutput $image
+.\install.ps1 -ImagePath $image -DistributionName GuixTest
+.\publish-release.ps1 -ImagePath $image
+```
+
+The build writes a `.build.json` manifest next to the image. Keep the two files
+together. The publisher checks the image hash, source revision, clean source
+state, and `origin/main`, then creates or validates the matching local and
+remote version tag and publishes the image, installer, and `SHA256SUMS`.
+Existing releases and mismatched tags are not replaced. The checksum is not a
+signature. GitHub CLI manages authentication; no token is stored in this repo.
+
+Normal custom builds still resolve channel revisions and are not guaranteed to
+be reproducible across runs. Record or pin revisions when that matters.
