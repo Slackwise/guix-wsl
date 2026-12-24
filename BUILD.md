@@ -48,7 +48,7 @@ on a system whose configuration you want to preserve.
 The workflow uses an `ubuntu-24.04` runner and the same bootstrap and image
 build scripts. The runner is a full GitHub-hosted Ubuntu image, not Ubuntu Base;
 the operating-system release and build steps match the local builder.
-Pushes to `main` or `dev`, pull requests, and manual runs upload an image and `SHA256SUMS`
+Pushes to `main`, pull requests, and manual runs upload an image and `SHA256SUMS`
 as workflow artifacts. A successful build for a pushed `v*` tag also publishes
 both files as a GitHub Release. Creating a tag is a separate maintainer action.
 The checksum is not a signature.

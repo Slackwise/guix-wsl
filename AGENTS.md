@@ -16,6 +16,5 @@ This is a public, general-purpose repository for setting up GNU Guix in WSL2.
 
 ## Branches
 
-- `main` is the public default branch.
-- Development changes belong on `dev` and should be tested before promotion
-  to `main`.
+- `main` is the sole branch and the public default.
+- Test changes before updating `main`.
