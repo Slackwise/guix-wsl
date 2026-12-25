@@ -61,12 +61,17 @@ the installer currently selects the latest upstream binary release. Unlike a
 normal build, release builds do not accept custom system or channel files.
 The builder checks that the installed Guix channel revision matches the
 corresponding upstream release tag before assembling the image.
-The Guix 1.5.0 release uses `wsl-os` with its Guix service set to
-`current-guix`, so the image uses the builder's Guix revision instead of the
-older default package. Guix may fetch that release's channel source to resolve
-`current-guix`. The system does not start X11 or Wayland desktop services.
+The Guix 1.5.0 release build uses `wsl-os`, starts interactive WSL sessions
+as `root` while retaining the upstream `guest` account, and sets its Guix
+service to `current-guix`, so the image uses the builder's Guix revision
+instead of the older default package. Guix may fetch that release's channel
+source to resolve `current-guix`. The system does not start X11 or Wayland
+desktop services.
 In the tested 1.5.0 image, `guix --version` reports the upstream release commit
 `230aa373f315f247852ee07dff34146e9b480aec` rather than the string `1.5.0`.
+The release image adds a WSL boot command to keep Guix services available
+across login sessions. It also provides an editable `/etc/config.scm` and
+common administrative tools; see [README.md](README.md).
 
 From a clean checkout of `main`, with Git and the GitHub CLI installed and
 authenticated (`gh auth login`, or `GH_TOKEN` in the environment):
@@ -76,9 +81,14 @@ $version = "1.5.0" # Match the upstream Guix release.
 $image = "$env:TEMP\guix-wsl2-x86_64.tar.gz"
 git push origin main
 .\build.ps1 -ReleaseVersion $version -ImageOutput $image
-.\install.ps1 -ImagePath $image -DistributionName GuixTest
+.\tests\test-root-start.ps1 -ImagePath $image
 .\publish-release.ps1 -ImagePath $image
 ```
+
+The integration test imports a disposable distribution and exercises startup,
+the bundled tools, reconfiguration, generation switching, `guix pull`, user
+profiles, and persistence across a restart. Reconfiguration and package
+installation can take considerable time and require network access.
 
 The build writes a `.build.json` manifest next to the image. Keep the two files
 together. The publisher checks the image hash, source revision, clean source

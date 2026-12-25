@@ -85,8 +85,28 @@ else
   [[ -x "$guix" ]] || { echo "Updated Guix profile not found: $guix" >&2; exit 1; }
 fi
 
-image_path="$("$guix" system image --verbosity=3 --image-type=wsl2 "$system_file")"
+image_path="$("$guix" system -L "$script_dir/modules" image --verbosity=3 --image-type=wsl2 "$system_file")"
 [[ -f "$image_path" ]] || { echo "Guix did not produce an image: $image_path" >&2; exit 1; }
 mkdir -p "$(dirname "$image_output")"
-cp -- "$image_path" "$image_output"
+if [[ -n "$installed_guix_version" ]]; then
+  image_tar="$(mktemp)"
+  trap 'rm -f -- "$image_tar" "${image_listing:-}"' EXIT
+  image_listing="$(mktemp)"
+  gzip -dc -- "$image_path" > "$image_tar"
+  tar -tf "$image_tar" > "$image_listing"
+  if grep -E '^(\./)?etc/(wsl\.conf|guix-wsl-boot)$' "$image_listing" >/dev/null; then
+    echo "The image already contains a WSL boot configuration." >&2
+    exit 1
+  fi
+  tar --append --file="$image_tar" --directory="$script_dir" \
+    --owner=0 --group=0 --mode=0644 \
+    --transform='s|^wsl.conf$|./etc/wsl.conf|;s|^wsl-boot.sh$|./etc/guix-wsl-boot|' \
+    wsl.conf wsl-boot.sh
+  if ! gzip -c -- "$image_tar" > "$image_output"; then
+    rm -f -- "$image_output"
+    exit 1
+  fi
+else
+  cp -- "$image_path" "$image_output"
+fi
 sha256sum "$image_output"

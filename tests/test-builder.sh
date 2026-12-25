@@ -6,16 +6,18 @@ tmp="$(mktemp -d)"
 cleanup() {
   rm -f -- "$tmp/bin/guix" "$tmp/bin/git" "$tmp/bin/sleep" "$tmp/home/.config/guix/current/bin/guix" \
     "$tmp/channels.scm" "$tmp/system.scm" "$tmp/source.tar.gz" \
-    "$tmp/output image.tar.gz" "$tmp/calls" "$tmp/retried"
+    "$tmp/output image.tar.gz" "$tmp/calls" "$tmp/retried" "$tmp/image-root/etc/marker"
   rmdir -- "$tmp/home/.config/guix/current/bin" "$tmp/home/.config/guix/current" \
-    "$tmp/home/.config/guix" "$tmp/home/.config" "$tmp/home" "$tmp/bin" "$tmp"
+    "$tmp/home/.config/guix" "$tmp/home/.config" "$tmp/home" "$tmp/bin" \
+    "$tmp/image-root/etc" "$tmp/image-root" "$tmp"
 }
 trap cleanup EXIT
-mkdir -p "$tmp/bin" "$tmp/home/.config/guix/current/bin"
-export HOME="$tmp/home" PATH="$tmp/bin:$PATH" TEST_ROOT="$tmp"
+mkdir -p "$tmp/bin" "$tmp/home/.config/guix/current/bin" "$tmp/image-root/etc"
+export HOME="$tmp/home" PATH="$tmp/bin:$PATH" TEST_ROOT="$tmp" TEST_REPO="$repo"
 printf 'channels\n' > "$tmp/channels.scm"
 printf 'system\n' > "$tmp/system.scm"
-printf 'image\n' > "$tmp/source.tar.gz"
+printf 'image\n' > "$tmp/image-root/etc/marker"
+tar -czf "$tmp/source.tar.gz" -C "$tmp/image-root" .
 cat > "$tmp/bin/guix" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -41,7 +43,8 @@ case "$1" in
     cp "$0" "$HOME/.config/guix/current/bin/guix"
     ;;
   system)
-    [[ "$2" == image && "$3" == --verbosity=3 && "$4" == --image-type=wsl2 && "$5" == "$TEST_ROOT/system.scm" ]]
+    [[ "$2" == -L && "$3" == "$TEST_REPO/modules" && "$4" == image &&
+       "$5" == --verbosity=3 && "$6" == --image-type=wsl2 && "$7" == "$TEST_ROOT/system.scm" ]]
     printf '%s\n' "$TEST_ROOT/source.tar.gz"
     ;;
   *) exit 1 ;;
@@ -91,7 +94,9 @@ unset TEST_TLS_ALWAYS TEST_TLS_RETRY
 bash "$repo/setup-wsl.sh" --channels-file "$tmp/channels.scm" \
   --system-file "$tmp/system.scm" --image-output "$tmp/output image.tar.gz" \
   --installed-guix-version 1.5.0
-cmp "$tmp/source.tar.gz" "$tmp/output image.tar.gz"
+tar -xOzf "$tmp/output image.tar.gz" ./etc/wsl.conf | cmp - "$repo/wsl.conf"
+tar -xOzf "$tmp/output image.tar.gz" ./etc/guix-wsl-boot | cmp - "$repo/wsl-boot.sh"
+tar -xOzf "$tmp/output image.tar.gz" ./etc/marker | cmp - "$tmp/image-root/etc/marker"
 [[ "$(wc -l < "$tmp/calls")" -eq 3 ]]
 rm -f -- "$tmp/output image.tar.gz" "$tmp/calls"
 export TEST_TAG_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
