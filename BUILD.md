@@ -41,7 +41,7 @@ tasks instead share an image in the temporary directory. The checksum detects
 corruption, not authenticity.
 
 Open this repository directly in VS Code to use the **Guix WSL: Build**,
-**Install**, **Clean**, and **Release** tasks. The release task requires GitHub
+**Install**, **Clean**, and **Publish** tasks. The publish task requires GitHub
 CLI authentication; it does not depend on a personal password manager.
 
 To supply your own operating system or channels:
@@ -113,8 +113,13 @@ installation can take considerable time and require network access.
 The build writes a `.build.json` manifest next to the image. Keep the two files
 together. The publisher checks the image hash, source revision, clean source
 state, and `origin/main`, then creates or validates the matching local and
-remote version tag and publishes the image, installer, and `SHA256SUMS`.
-Existing releases and mismatched tags are not replaced. The checksum is not a
+remote version tag and publishes the image, installer, and `SHA256SUMS`. If a
+release for that Guix version already exists, it asks for `RE-RELEASE` before
+replacing the assets and moving the tag to the new source revision. It first
+backs up the existing assets and release metadata; if replacement fails, the
+backup path and original tag are retained for recovery. A tag pointing to a
+different revision is not replaced when no matching release exists. The
+publisher verifies GitHub's uploaded asset digests. The checksum is not a
 signature. GitHub CLI manages authentication; no token is stored in this repo.
 
 Normal custom builds still resolve channel revisions and are not guaranteed to

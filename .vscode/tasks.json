@@ -59,7 +59,7 @@
 			]
 		},
 		{
-			"label": "Guix WSL: Release",
+			"label": "Guix WSL: Publish",
 			"type": "process",
 			"command": "${env:LOCALAPPDATA}${/}Microsoft${/}WindowsApps${/}pwsh.exe",
 			"options": {
