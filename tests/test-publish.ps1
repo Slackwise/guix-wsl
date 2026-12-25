@@ -23,7 +23,7 @@ function git {
             } else { $revision }
         }
         "status" { if ($global:testDirty) { " M system.scm" } }
-        "remote" { "https://github.com/example/guix-wsl2.git" }
+        "remote" { "https://github.com/example/guix-wsl.git" }
         "ls-remote" {
             if ($args[3] -eq "origin") { "$global:testMainRevision`trefs/heads/main" }
             elseif (-not $global:testMissingTag) { "$global:testTagRevision`trefs/tags/v1.5.0" }
@@ -72,7 +72,7 @@ try {
 
     & $publish -ImagePath $image
     if ($global:publishedArgs[2] -ne "v1.5.0" -or
-        $global:publishedArgs -notcontains "example/guix-wsl2" -or
+        $global:publishedArgs -notcontains "example/guix-wsl" -or
         $global:publishedArgs -notcontains "--verify-tag" -or
         $global:publishedArgs -notcontains (Join-Path (Split-Path $PSScriptRoot -Parent) "install.ps1") -or
         $global:publishedChecksum -ne "$hash  guix-wsl2-x86_64.tar.gz`n") {

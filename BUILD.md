@@ -6,8 +6,8 @@ Requirements: x86-64 Windows with WSL2 enabled, internet access, and sufficient
 free disk space for Ubuntu, Guix, and the image. From PowerShell:
 
 ```powershell
-git clone https://github.com/Slackwise/guix-wsl2.git
-Set-Location guix-wsl2
+git clone https://github.com/Slackwise/guix-wsl.git
+Set-Location guix-wsl
 .\build.ps1
 ```
 

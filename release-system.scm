@@ -67,7 +67,7 @@
                  (copy-file #$(support-source "guix-wsl-system.sh")
                             (string-append bin "/guix-wsl-system"))
                  (chmod (string-append bin "/guix-wsl-system") #o555)))))
-    (home-page "https://github.com/Slackwise/guix-wsl2")
+    (home-page "https://github.com/Slackwise/guix-wsl")
     (synopsis "Guix System bootloader support for WSL")
     (description "Provide WSL bootloader and system generation support.")
     (license license:gpl3+)))

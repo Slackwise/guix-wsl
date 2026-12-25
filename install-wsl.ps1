@@ -20,9 +20,9 @@ if (-not (Test-Path -LiteralPath $ImagePath -PathType Leaf)) {
             & $builder -ImageOutput $ImagePath
         }
         "D" {
-            $releaseUrl = "https://api.github.com/repos/Slackwise/guix-wsl2/releases/latest"
+            $releaseUrl = "https://api.github.com/repos/Slackwise/guix-wsl/releases/latest"
             $release = Invoke-RestMethod -Uri "$($releaseUrl)?request=$([guid]::NewGuid().ToString('N'))" `
-                -Headers @{ "User-Agent" = "guix-wsl2-installer"; "Cache-Control" = "no-cache" }
+                -Headers @{ "User-Agent" = "guix-wsl-installer"; "Cache-Control" = "no-cache" }
             $imageAssets = @($release.assets | Where-Object { $_.name -ceq "guix-wsl2-x86_64.tar.gz" })
             $checksumAssets = @($release.assets | Where-Object { $_.name -ceq "SHA256SUMS" })
             if ($imageAssets.Count -ne 1 -or $checksumAssets.Count -ne 1 -or

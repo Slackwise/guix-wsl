@@ -22,7 +22,7 @@ function Read-Host {
 }
 function Invoke-RestMethod {
     param($Uri, $Headers)
-    if ($Uri -notlike "https://api.github.com/repos/Slackwise/guix-wsl2/releases/latest?*") {
+    if ($Uri -notlike "https://api.github.com/repos/Slackwise/guix-wsl/releases/latest?*") {
         throw "Unexpected release URL: $Uri"
     }
     $assets = @(
