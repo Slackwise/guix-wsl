@@ -16,7 +16,10 @@ $builderName = "guix-builder-$([guid]::NewGuid().ToString('N'))"
 $workDir = Join-Path ([IO.Path]::GetTempPath()) $builderName
 $rootfs = Join-Path $workDir "ubuntu-base.tar.gz"
 $builderDir = Join-Path $workDir "distro"
+$buildLog = Join-Path $workDir "build.log"
+$finishedMarker = Join-Path $workDir "build.finished"
 $created = $false
+$transcriptStarted = $false
 $revision = ""
 $sourceClean = $false
 
@@ -74,6 +77,8 @@ function ConvertTo-BuilderPath([string]$Path) {
 
 try {
     New-Item -ItemType Directory -Path $workDir | Out-Null
+    Start-Transcript -Path $buildLog | Out-Null
+    $transcriptStarted = $true
     Write-Host "Downloading Ubuntu Base 24.04.4 for disposable builder..."
     Invoke-WebRequest -Uri $rootfsUrl -OutFile $rootfs
     if ((Get-FileHash -LiteralPath $rootfs -Algorithm SHA256).Hash -ne $rootfsSha256) {
@@ -125,24 +130,20 @@ try {
     }
 }
 finally {
+    $safeToClean = $true
     if ($created) {
-        & wsl.exe --unregister $builderName
+        & wsl.exe --terminate $builderName
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Could not remove temporary WSL builder '$builderName'; remove it manually."
+            Write-Warning "Could not stop temporary WSL builder '$builderName'."
+            $safeToClean = $false
         }
+        Write-Host "Builder retained for inspection: $builderName"
     }
-    if (Test-Path -LiteralPath $rootfs -PathType Leaf) {
-        Remove-Item -LiteralPath $rootfs
-    }
-    if ((Test-Path -LiteralPath $builderDir -PathType Container) -and
-        @(Get-ChildItem -LiteralPath $builderDir -Force).Count -eq 0) {
-        Remove-Item -LiteralPath $builderDir
-    }
-    if ((Test-Path -LiteralPath $workDir -PathType Container) -and
-        @(Get-ChildItem -LiteralPath $workDir -Force).Count -eq 0) {
-        Remove-Item -LiteralPath $workDir
-    }
-    if (Test-Path -LiteralPath $workDir) {
-        Write-Warning "Temporary builder files remain in $workDir."
+    if (Test-Path -LiteralPath $workDir -PathType Container) {
+        Write-Host "Builder files and log: $workDir"
+        if ($transcriptStarted) { Stop-Transcript | Out-Null }
+        if ($safeToClean) {
+            [IO.File]::WriteAllText($finishedMarker, "guix-wsl-builder-finished-v1")
+        }
     }
 }

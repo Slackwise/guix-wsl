@@ -13,9 +13,15 @@ Set-Location guix-wsl2
 
 The script downloads and SHA-256-checks Ubuntu Base 24.04.4, imports it under a
 unique temporary WSL name, enables systemd, installs Guix using its upstream
-installer, and builds the image. It unregisters only the temporary builder
-it created. Existing WSL distributions are not modified. Temporary files left
-behind are reported by the script. It refuses to overwrite an existing image.
+installer, and builds the image. The builder is stopped but retained after
+success or failure, along with `build.log` and the downloaded Ubuntu archive;
+the script prints its name and directory. Inspect it using
+`wsl.exe -d <builder-name> -u root`, and remove it when finished using
+`.\clean-wsl.ps1` or the **Guix WSL: Clean** VS Code task. Cleanup previews
+the files and temporary distributions and requires confirmation. You can also
+remove the distribution with `wsl.exe --unregister <builder-name>` and delete
+its reported directory yourself.
+Existing WSL distributions are not modified. It refuses to overwrite an existing image.
 The Guix installer downloads and verifies Guix's signed binary archive. By
 default the build targets Guix 1.5.0 and produces
 `guix-wsl2-x86_64.tar.gz` and its `.build.json` manifest in the current
@@ -26,6 +32,17 @@ Install the built image without overwriting an existing distribution:
 ```powershell
 .\install.ps1
 ```
+
+For an interactive choice when the local image is missing, use
+`.\install-wsl.ps1` or the **Guix WSL: Install** VS Code task. It offers to
+build, download and checksum-verify the latest release, or cancel. An existing
+image in the current directory is used as-is. The VS Code Build and Install
+tasks instead share an image in the temporary directory. The checksum detects
+corruption, not authenticity.
+
+Open this repository directly in VS Code to use the **Guix WSL: Build**,
+**Install**, **Clean**, and **Release** tasks. The release task requires GitHub
+CLI authentication; it does not depend on a personal password manager.
 
 To supply your own operating system or channels:
 
