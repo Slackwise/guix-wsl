@@ -21,6 +21,8 @@ the script prints its name and directory. Inspect it using
 the files and temporary distributions and requires confirmation. You can also
 remove the distribution with `wsl.exe --unregister <builder-name>` and delete
 its reported directory yourself.
+Cleanup skips links, recent unfinished temporary directories, running
+unfinished distributions, and directories with unexpected contents.
 Existing WSL distributions are not modified. It refuses to overwrite an existing image.
 The Guix installer downloads and verifies Guix's signed binary archive. By
 default the build targets Guix 1.5.0 and produces
@@ -55,6 +57,17 @@ To supply your own operating system or channels:
 Specifying a custom system or channels file selects a rolling, non-release
 build by default. The system file must evaluate to a Guix `operating-system` suitable for WSL2.
 Install a successfully built image using the import steps in [README.md](README.md).
+
+`import-wsl.ps1` can also build a custom image and import it in one step:
+
+```powershell
+.\import-wsl.ps1 -Configuration Custom -ChannelsFile C:\path\channels.scm `
+  -SystemFile C:\path\system.scm -DistributionName GuixCustom
+```
+
+The importer refuses to overwrite an image, distribution, or install directory.
+`clean-extra-wsl.ps1` can pass additional workspace image paths to the normal
+cleanup script; it retains the same preview and `CLEAN` confirmation.
 
 ## Linux builder
 
@@ -121,6 +134,19 @@ backup path and original tag are retained for recovery. A tag pointing to a
 different revision is not replaced when no matching release exists. The
 publisher verifies GitHub's uploaded asset digests. The checksum is not a
 signature. GitHub CLI manages authentication; no token is stored in this repo.
+
+For optional 1Password authentication, `release-wsl.ps1` reads the concealed
+credential from the item `Guix WSL2 Release API Token` and invokes the
+publisher. It requires 1Password CLI as well as Git and GitHub CLI. Copy
+`.env.example` to `.env` and set `GUIX_WSL_OP_ACCOUNT` to an account email,
+UUID, or sign-in URL; set `GUIX_WSL_OP_VAULT` to the vault name (default
+`Private`). Environment variables override the file. If no account is
+configured and multiple accounts exist, the script prompts for one. The local
+`.env` is ignored and contains settings, not the token.
+
+```powershell
+.\release-wsl.ps1 -ImagePath "$env:TEMP\guix-wsl2-x86_64.tar.gz"
+```
 
 Normal custom builds still resolve channel revisions and are not guaranteed to
 be reproducible across runs. Record or pin revisions when that matters.
