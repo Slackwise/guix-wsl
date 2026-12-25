@@ -14,12 +14,15 @@ $created = $false
 function Invoke-GuestScript {
     param(
         [string]$Script,
-        [int]$TimeoutSeconds = 180
+        [int]$TimeoutSeconds = 180,
+        [switch]$Root
     )
 
     $process = [Diagnostics.Process]::new()
     $process.StartInfo.FileName = (Get-Command wsl.exe).Source
-    $process.StartInfo.Arguments = "-d $name"
+    $process.StartInfo.Arguments = if ($Root) {
+        "-d $name -u root --exec /var/guix/profiles/system/profile/bin/bash -l"
+    } else { "-d $name" }
     $process.StartInfo.UseShellExecute = $false
     $process.StartInfo.RedirectStandardInput = $true
     $process.StartInfo.RedirectStandardOutput = $true
@@ -47,6 +50,7 @@ function Test-Login {
 set -e
 printf 'LOGIN_USER=%s\n' "$(id -un)"
 id -u guest >/dev/null
+id -nG | grep -qw wheel
 id -u guixbuilder01 >/dev/null
 guix --version | head -n 1
 test -f /etc/config.scm
@@ -81,10 +85,10 @@ fi
 echo HEADLESS_OK
 '@
     $stdout = Invoke-GuestScript -Script $command
-    if ($stdout -notmatch 'LOGIN_USER=root' -or $stdout -notmatch 'guix \(GNU Guix\)' -or
+    if ($stdout -notmatch 'LOGIN_USER=guest' -or $stdout -notmatch 'guix \(GNU Guix\)' -or
         $stdout -notmatch 'HEADLESS_OK') {
         Write-Output $stdout
-        throw "Root login check did not produce the expected results."
+        throw "Guest login check did not produce the expected results."
     }
 }
 
@@ -130,6 +134,7 @@ id -u wsltest >/dev/null
 password=$(cat /proc/sys/kernel/random/uuid)
 printf '%s\n%s\n' "$password" "$password" | passwd wsltest
 unset password
+printf '%s\n%s\n' 'wsl-test-password' 'wsl-test-password' | passwd guest
 awk -F: '$1 == "wsltest" { print $2 }' /etc/shadow > /root/wsl-password-hash
 chmod 600 /root/wsl-password-hash
 case "$(cat /root/wsl-password-hash)" in
@@ -144,7 +149,7 @@ guix pull -q --commit="$commit"
 "$HOME/.config/guix/current/bin/guix" gc --references "$(readlink -f /run/current-system)" >/dev/null
 echo RECONFIGURATION_OK
 '@
-    $stdout = Invoke-GuestScript -Script $command -TimeoutSeconds 2700
+    $stdout = Invoke-GuestScript -Script $command -TimeoutSeconds 2700 -Root
     if ($stdout -notmatch 'RECONFIGURATION_OK') {
         Write-Output $stdout
         throw "System reconfiguration check did not finish."
@@ -164,7 +169,7 @@ su - wsltest -c 'test "$(cat "$HOME/wsl-test-data")" = persistent && "$HOME/.gui
 timeout 20 guix gc --references "$(readlink -f /run/current-system)" >/dev/null
 echo PERSISTENCE_OK
 '@
-    $stdout = Invoke-GuestScript -Script $command
+    $stdout = Invoke-GuestScript -Script $command -Root
     if ($stdout -notmatch 'PERSISTENCE_OK') {
         Write-Output $stdout
         throw "Reconfiguration persistence check did not finish."
@@ -173,6 +178,7 @@ echo PERSISTENCE_OK
 
 try {
     New-Item -ItemType Directory -Path $installPath -ErrorAction Stop | Out-Null
+    Write-Host "Testing disposable WSL distribution: $name"
     & wsl.exe --import $name $installPath $ImagePath --version 2
     if ($LASTEXITCODE -ne 0) { throw "Temporary image import failed." }
     $created = $true
@@ -186,7 +192,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Could not stop the reconfigured guest for the restart check." }
     Test-Login
     Test-ReconfigurationPersistence
-    Write-Host "Root startup, tools, reconfiguration, generation switching, user profiles, and persistence checks passed."
+    $sudo = Invoke-GuestScript -Script "printf '%s\n' 'wsl-test-password' | sudo -S -p '' id -u"
+    if ($sudo.Trim() -ne "0") { throw "Guest sudo check failed: $sudo" }
+    Invoke-GuestScript -Script "printf '%s\n' 'wsl-test-password' | sudo -S -p '' guix system list-generations" | Out-Null
+    Write-Host "Guest startup, sudo, tools, reconfiguration, generation switching, user profiles, and persistence checks passed."
 }
 finally {
     if ($created) {

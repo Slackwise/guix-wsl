@@ -73,22 +73,25 @@
     (license license:gpl3+)))
 
 (define root-shell
-  (let ((boot (wsl-boot-program "root")))
+  (let ((boot-root (wsl-boot-program "root"))
+        (boot-guest (wsl-boot-program "guest")))
     (program-file
-     "wsl-root-shell"
-     ;; The upstream boot program re-executes root's shell after startup.
-     #~(let ((args (cdr (command-line))))
-         ;; Only WSL's boot session starts Shepherd; login shells wait for it.
-         (if (and (not (file-exists? "/run/current-system"))
-                  (or (equal? (getenv "GUIX_WSL_BOOT") "1")
-                      (equal? args '("-c" "/bin/sh /etc/guix-wsl-boot"))))
-             (apply execl #$boot "wsl-boot-program" args)
+     "wsl-boot-shell"
+     ;; Only the boot session starts Shepherd; logins use Guix's guest program.
+     #~(let* ((args (cdr (command-line)))
+              (boot-session?
+               (or (equal? (getenv "GUIX_WSL_BOOT") "1")
+                   (equal? args '("-c" "/bin/sh /etc/guix-wsl-boot"))
+                   (equal? args '("-l" "-c" "/bin/sh /etc/guix-wsl-boot")))))
+         (if boot-session?
+             (if (file-exists? "/run/current-system")
+                 (apply execl #$(file-append bash "/bin/bash") "bash" "-l" args)
+                 (apply execl #$boot-root "wsl-boot-program" args))
              (let wait ((seconds 0))
                (cond
                 ((and (file-exists? "/run/current-system")
                       (file-exists? "/var/run/shepherd/socket"))
-                 (apply execl #$(file-append bash "/bin/bash")
-                        "bash" "-l" args))
+                 (apply execl #$boot-guest "wsl-boot-program" args))
                 ((>= seconds 120)
                  (error "Guix WSL startup did not complete; check /etc/wsl.conf."))
                 (else (sleep 1) (wait (+ seconds 1))))))))))

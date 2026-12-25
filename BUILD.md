@@ -78,17 +78,20 @@ the installer currently selects the latest upstream binary release. Unlike a
 normal build, release builds do not accept custom system or channel files.
 The builder checks that the installed Guix channel revision matches the
 corresponding upstream release tag before assembling the image.
-The Guix 1.5.0 release build uses `wsl-os`, starts interactive WSL sessions
-as `root` while retaining the upstream `guest` account, and sets its Guix
-service to `current-guix`, so the image uses the builder's Guix revision
+The Guix 1.5.0 release build uses `wsl-os` and starts interactive WSL sessions
+as the upstream `guest` account. This account initially has an empty password;
+run `passwd` after logging in. The image sets its Guix service to
+`current-guix`, so it uses the builder's Guix revision
 instead of the older default package. Guix may fetch that release's channel
 source to resolve `current-guix`. The system does not start X11 or Wayland
 desktop services.
 In the tested 1.5.0 image, `guix --version` reports the upstream release commit
 `230aa373f315f247852ee07dff34146e9b480aec` rather than the string `1.5.0`.
-The release image adds a WSL boot command to keep Guix services available
-across login sessions. It also provides an editable `/etc/config.scm` and
-common administrative tools; see [README.md](README.md).
+The release image adds a WSL boot command and startup guard to keep Guix
+services available across login sessions without starting Shepherd twice. For
+reconfiguration, it detects the mounted root filesystem, supplies a WSL-safe
+bootloader and generation helper, and provides an editable `/etc/config.scm`.
+It also adds common administrative tools, replacing `nvi` with Vim.
 
 From a clean checkout of `main`, with Git and the GitHub CLI installed and
 authenticated (`gh auth login`, or `GH_TOKEN` in the environment):
@@ -98,7 +101,7 @@ $version = "1.5.0" # Match the upstream Guix release.
 $image = "$env:TEMP\guix-wsl2-x86_64.tar.gz"
 git push origin main
 .\build.ps1 -ReleaseVersion $version -ImageOutput $image
-.\tests\test-root-start.ps1 -ImagePath $image
+.\tests\test-wsl-start.ps1 -ImagePath $image
 .\publish-release.ps1 -ImagePath $image
 ```
 
